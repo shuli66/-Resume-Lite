@@ -8,12 +8,12 @@
         :show-file-list="false"
         :on-success="handleAvatarSuccess"
         :before-upload="beforeAvatarUpload"
-        accept=".jpg,.jpeg,.png,.gif,.JPG,.JPEG,.PNG,.GIF"
+        accept=".jpg,.jpeg,.png,.gif,.webp,.JPG,.JPEG,.PNG,.GIF,.WEBP"
       >
-        <img v-if="module.dataSource.avatar" :src="module.dataSource.avatar" class="avatar" />
+        <img v-if="previewUrl" :src="previewUrl" class="avatar" />
         <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
       </el-upload>
-      <p class="tips">头像大小不能超过3M，仅支持（jpg、jpeg、png、gif）格式</p>
+      <p class="tips">点击上方方框上传头像，支持 jpg、jpeg、png、gif、webp，大小不超过 5M。</p>
     </el-form-item>
   </div>
 </template>
@@ -21,6 +21,7 @@
   import CONFIG from '@/config';
   import appStore from '@/store';
   import { UploadProps } from 'element-plus';
+  import { resolveFileUrl } from '@/utils/resolveFileUrl';
   import { useGetSelectedModule } from '../../hooks/useGetSelectedModule';
 
   const props = defineProps<{
@@ -30,18 +31,29 @@
   // 选中的module
   const module = useGetSelectedModule(props.id);
 
+  const previewUrl = computed(() => resolveFileUrl(module.dataSource.avatar));
+
   // 上传文件地址
   const uploadAddress = () => {
     return CONFIG.serverAddress + '/huajian/upload/file/avatar';
   };
 
   const handleAvatarSuccess: UploadProps['onSuccess'] = (response) => {
-    module.dataSource.avatar = response.data.data.fileUrl;
+    const fileUrl = response?.data?.fileUrl || response?.data?.data?.fileUrl;
+    if (response?.status !== 200 || !fileUrl) {
+      ElMessage.error(response?.message || '头像上传失败');
+      return;
+    }
+    module.dataSource.avatar = fileUrl;
   };
 
   const beforeAvatarUpload: UploadProps['beforeUpload'] = (rawFile) => {
-    if (rawFile.size / 1024 / 1024 > 3) {
-      ElMessage.error('头像不能大于3M');
+    if (!rawFile.type?.startsWith('image/')) {
+      ElMessage.error('头像仅支持图片文件');
+      return false;
+    }
+    if (rawFile.size / 1024 / 1024 > 5) {
+      ElMessage.error('头像不能大于 5M');
       return false;
     }
     return true;
@@ -60,6 +72,7 @@
     img {
       width: 100%;
       height: 100%;
+      object-fit: cover;
     }
   }
 

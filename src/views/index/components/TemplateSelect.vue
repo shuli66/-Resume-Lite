@@ -2,14 +2,14 @@
   <div ref="templateRef" class="template-select-box">
     <introduce-title-vue
       title="热门简历模版"
-      subtitle="选择简历模板，点击在线制作，永久云端保存，可一键导出"
+      subtitle="选择简历模板，点击在线制作，草稿自动保存，可一键导出"
       title-color="#000"
       subtitle-color="#7f8b96"
     ></introduce-title-vue>
     <!-- 模板列表 -->
     <div class="card-list">
       <template v-if="templateList.length">
-        <div v-for="(item, index) in templateList" :key="index" class="card-list-item-box">
+        <div v-for="item in templateList" :key="getTemplateId(item)" class="card-list-item-box">
           <template-card-new :card-data="item" @to-design="toDesign"> </template-card-new>
         </div>
       </template>
@@ -32,40 +32,30 @@
   import { onUnmounted, ref } from 'vue';
   import appStore from '@/store';
   import SkeletonCard from '@/components/SkeletonCard/SkeletonCard.vue';
-  import { templateListAsync } from '@/http/api/createTemplate';
+  import { getTemplateListAsync } from '@/http/api/resume';
   import { storeToRefs } from 'pinia';
-  import templates from '@/static/templates';
+  import { openGlobalLoading } from '@/utils/common';
+  import { getTemplateId, isValidTemplateId } from '@/utils/templateId';
 
   // 跳转至设计页面
+  const { resetResumeJson } = appStore.useCreateTemplateStore;
   const { selectedModuleId } = storeToRefs(appStore.useCreateTemplateStore);
   const router = useRouter();
   const toDesign = (item: any) => {
-    console.log('import.meta.env.', import.meta.env);
-
-    selectedModuleId.value = ''; // 重置选中模块
-    const pageName = templates.find((template: any) => template.id === item._id).page;
-    console.log('pageName', pageName);
-
-    if (import.meta.env.MODE === 'development') {
-      router.push({
-        path: `/resumedetail/${item._id}`
-      });
-    } else {
-      if (pageName) {
-        const mode = ref(import.meta.env.VITE_BUILD_MODE || 'spa');
-        if (mode.value === 'spa') {
-          router.push({
-            path: `/resumedetail/${item._id}`
-          });
-        } else {
-          window.open(`/template/${pageName}`, '_blank');
-        }
-      } else {
-        router.push({
-          path: `/resumedetail/${item._id}`
-        });
-      }
+    const templateId = getTemplateId(item);
+    if (!isValidTemplateId(templateId)) {
+      ElMessage.error('模板数据异常，无法进入编辑器');
+      return;
     }
+    selectedModuleId.value = ''; // 重置选中模块
+    openGlobalLoading();
+    resetResumeJson();
+    router.push({
+      path: '/designer',
+      query: {
+        id: templateId
+      }
+    });
   };
 
   // 出现在可视区
@@ -79,16 +69,14 @@
   const limit = 8;
   const templateList = ref<Array<any>>([]);
   const getTemplateList = async () => {
-    let params = {
-      page: page,
-      limit: limit,
-      templateStatus: 1
-    };
-    const data = await templateListAsync(params);
+    const data = await getTemplateListAsync({
+      page,
+      limit
+    });
     if (data.status === 200) {
       templateList.value = data.data.list;
     } else {
-      ElMessage.error(data.data.message);
+      ElMessage.error(data.message);
     }
   };
   getTemplateList();
@@ -96,7 +84,7 @@
   // 点击查看更多
   const seeMore = () => {
     router.push({
-      name: 'Resume'
+      name: 'Template'
     });
   };
 

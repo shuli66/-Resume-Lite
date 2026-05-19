@@ -217,7 +217,7 @@
 <script setup lang="ts">
   import appStore from '@/store';
   import { storeToRefs } from 'pinia';
-  import { getAssetsImagesFile } from '@/utils/common';
+  import { getAssetsImagesFile } from '@/utils/assetsImages';
   import { getMembershipConfigsByUserAsync } from '@/http/api/membership';
   import BuyQrCodeDialog from '@/components/BuyQrcodeDialog/index.vue';
   import WXBuyQrCodeDialog from '@/components/WXBuyQrcodeDialog/index.vue';

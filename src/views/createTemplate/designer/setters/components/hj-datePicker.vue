@@ -76,9 +76,10 @@
 
   // 格式化日期
   const formattedDate = (dateString: any) => {
-    // 如果是字符串且符合日期格式，使用moment格式化确保月份为两位
+    // 如果是字符串且符合日期格式，直接补齐月份，避免 moment 对非 ISO 字符串降级解析。
     if (typeof dateString === 'string' && /^\d{4}-\d{1,2}$/.test(dateString)) {
-      return moment(dateString).format('YYYY-MM');
+      const [year, month] = dateString.split('-');
+      return `${year}-${month.padStart(2, '0')}`;
     }
 
     // 如果不是日期格式的字符串（如"至今"），直接返回
@@ -95,14 +96,11 @@
   // 结束日期
   const endDate = ref(formattedDate(props.modelValue[1]));
 
-  console.log("props.modelValue", props.modelValue);
-
   watch(
     () => props.modelValue,
     (newVal) => {
       startDate.value = formattedDate(newVal[0]);
       endDate.value = formattedDate(newVal[1]);
-      console.log("dataPicker", newVal[1]);
       if (newVal[1] && !/^\d{4}-\d{1,2}$/.test(newVal[1])) {
         customLabel.value = newVal[1];
       }

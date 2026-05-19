@@ -8,11 +8,14 @@
 <script lang="ts" setup>
   import { getTemplateInfoAsync } from '@/http/api/resume';
   import IDESIGNJSON from '@/interface/design';
+  import IMPORT_JSON from '@/schema/import';
   import appStore from '@/store';
   import { closeGlobalLoading } from '@/utils/common';
+  import { cloneDeep } from 'lodash';
   import { storeToRefs } from 'pinia';
   import custom from '@/template/custom/index.vue';
   import resumeBackgroundComponents from '@/utils/registerResumeBackgroundCom';
+  import { applyTemplateVariant } from '@/utils/templateVariant';
   closeGlobalLoading();
 
   // store相关数据
@@ -30,18 +33,41 @@
   const { changeResumeJsonData } = appStore.useResumeJsonNewStore;
   const { id, height } = route.query; // 模板id和模板名称
   console.log({ 'route-query': route.query });
+  const setRenderReady = async (ready: boolean) => {
+    await nextTick();
+    (window as any).__RESUME_RENDER_READY__ = ready;
+    document.body.dataset.resumeReady = ready ? 'true' : 'false';
+  };
   const getResumeData = async () => {
+    await setRenderReady(false);
     // 获取数据
     if (id) {
-      const data = await getTemplateInfoAsync(id);
-      if (data.data.status === 200) {
-        TEMPLATE_JSON = data.data.data as IDESIGNJSON;
-      } else {
-        ElMessage.error('查询模板失败！');
-        return;
+      try {
+        const data = await getTemplateInfoAsync(id);
+        if (data.status === 200) {
+          TEMPLATE_JSON = data.data as IDESIGNJSON;
+          if (!TEMPLATE_JSON.COMPONENTS?.length) {
+            const fallbackTemplate = cloneDeep(IMPORT_JSON);
+            TEMPLATE_JSON = applyTemplateVariant(
+              fallbackTemplate as unknown as any,
+              String(TEMPLATE_JSON.ID || id),
+              TEMPLATE_JSON.NAME || TEMPLATE_JSON.TITLE
+            ) as unknown as IDESIGNJSON;
+          }
+        } else {
+          ElMessage.error('查询模板失败！');
+          document.body.dataset.resumeReady = 'error';
+          return;
+        }
+        changeResumeJsonData(TEMPLATE_JSON); // 更改store的数据
+        setUuid();
+        await setRenderReady(true);
+      } catch (error) {
+        console.error('PDF预览页加载简历失败:', error);
+        document.body.dataset.resumeReady = 'error';
       }
-      changeResumeJsonData(TEMPLATE_JSON); // 更改store的数据
-      setUuid();
+    } else {
+      document.body.dataset.resumeReady = 'error';
     }
   };
   getResumeData();

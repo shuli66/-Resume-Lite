@@ -1,176 +1,144 @@
 <template>
-  <div ref="indexRef" class="index-box" @scroll="handleScroll">
-    <!-- 导航栏 -->
-    <nav-bar :bg-color="navColor" :font-color="fontColor" :icon-color="iconColor"></nav-bar>
-    <!-- 项目介绍栏 -->
-    <div ref="introduceRef">
-      <project-introduce
-        @free-make="freeMake"
-        @see-more="seeMore"
-        @lego-design="legoDesign"
-        @webcode="webcode"
-      ></project-introduce>
-    </div>
-    <!-- 更多功能 -->
-    <more-function v-if="!websiteConfig.all_free"></more-function>
-    <!-- 模板选择 -->
-    <template-select ref="templeTef"></template-select>
-    <!-- 根据用途挑选简历 -->
-    <select-template-by-use></select-template-by-use>
-    <!-- 职行AI产品介绍栏 -->
-    <jobzx-product ref="jobzxRef" v-config:open_jobzx></jobzx-product>
-    <!-- 简历优化服务 -->
-    <resume-service v-if="!websiteConfig.all_free"></resume-service>
-    <!-- 简历功能介绍 -->
-    <resume-function-introduce></resume-function-introduce>
-    <!-- 网站开源信息 -->
-    <website-open-source></website-open-source>
+  <div class="index-page">
+    <nav-bar bg-color="#fff" font-color="green" icon-color="green" />
 
-    <!-- 积木创作 -->
-    <!-- <lego-design-introduce-vue ref="legoDesignRef"></lego-design-introduce-vue> -->
-    <!-- 自定义模板 -->
-    <!-- <custom-template-vue ref="customTempleRef"></custom-template-vue> -->
-    <!-- 成为赞助者 -->
-    <!-- <sponsor-com-vue ref="sponsorRefs"></sponsor-com-vue> -->
-    <!-- 网站相关数据 -->
-    <web-data></web-data>
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow">猫步简历</span>
+        <h1>专注做简历</h1>
+        <p>只保留模板选择、在线编辑、我的简历和导出预览，减少干扰，直接开始制作。</p>
+        <div class="hero-actions">
+          <el-button type="primary" size="large" @click="router.push('/template')">选择模板</el-button>
+          <el-button size="large" @click="router.push('/resume')">我的简历</el-button>
+        </div>
+      </div>
+      <div class="hero-card">
+        <div class="hero-stat">
+          <strong>模板创建</strong>
+          <span>选中模板后直接进入编辑器</span>
+        </div>
+        <div class="hero-stat">
+          <strong>自动保存</strong>
+          <span>编辑中的简历会保存到本地数据库</span>
+        </div>
+        <div class="hero-stat">
+          <strong>一键导出</strong>
+          <span>支持 PDF、PNG、JSON 预览导出</span>
+        </div>
+      </div>
+    </section>
 
-    <!-- 回到顶部 -->
-    <el-backtop :right="50" :bottom="80" />
-
-    <!-- 联系我 -->
-    <!-- <call-me></call-me> -->
-
-    <!-- GitHub卡片 -->
-    <!-- <github-card></github-card> -->
+    <template-select />
   </div>
-  <!-- footer -->
-  <footer-com></footer-com>
-  <!-- 公告弹窗 -->
-  <notice-dialog
-    :dialog-notice-visible="dialogNoticeVisible"
-    @cancle="noticeCancle"
-  ></notice-dialog>
-  <!-- 签到弹窗 -->
-  <attendance-dialog
-    :dialog-attendance-visible="dialogAttendanceVisible"
-    @close="closeAttendanceDialog"
-  ></attendance-dialog>
-
-  <!-- 客服组件 -->
-  <customer-service></customer-service>
 </template>
+
 <script setup lang="ts">
   import NavBar from '@/components/NavBar/NavBar.vue';
-  import ProjectIntroduce from './components/IndexProduct.vue';
   import TemplateSelect from './components/TemplateSelect.vue';
-  import JobzxProduct from './components/JobzxProduct.vue';
-  // import CustomTemplateVue from './components/CustomTemplate.vue';
-  // import SponsorComVue from './components/SponsorCom.vue';
-  import FooterCom from '@/components/FooterCom/FooterCom.vue';
-  // import LegoDesignIntroduceVue from './components/LegoDesignIntroduce.vue';
-  // import CallMe from './components/CallMe.vue';
-  import { onBeforeUnmount, onMounted, ref } from 'vue';
-  import { throttle } from 'lodash';
-  // import GithubCard from '@/components/GihubCard/GithubCard.vue';
-  import WebData from './components/WebData.vue';
-  import NoticeDialog from '@/components/NoticeDialog/NoticeDialog.vue';
-  import SelectTemplateByUse from './components/SelectTemplateByUse.vue';
-  import ResumeFunctionIntroduce from './components/ResumeFunctionIntroduce.vue';
-  import WebsiteOpenSource from './components/WebsiteOpenSource.vue';
-  import ResumeService from './components/ResumeService.vue';
-  import { useHead } from '@vueuse/head';
-  import { storeToRefs } from 'pinia';
-  import appStore from '@/store';
-  import { title } from '@/config/seo';
-  import MoreFunction from './components/MoreFunction.vue';
 
-  const { websiteConfig } = storeToRefs(appStore.useWebsiteConfigStore);
-
-  useHead({
-    title: websiteConfig.value.website_title || title
-  });
-
-  const dialogNoticeVisible = ref<boolean>(false);
-  const readNotice = localStorage.getItem('readNotice');
-  if (readNotice == '1') {
-    dialogNoticeVisible.value = false;
-  } else {
-    dialogNoticeVisible.value = false;
-  }
-
-  const noticeCancle = () => {
-    dialogNoticeVisible.value = false;
-  };
-
-  // 监听元素滚动
-  onMounted(() => {
-    window.addEventListener('scroll', throttleHandle);
-  });
-  onBeforeUnmount(() => {
-    window.removeEventListener('scroll', throttleHandle);
-  });
-
-  // 页面滚动改变导航栏样式
-  const throttleHandle = throttle(() => {
-    handleScroll();
-  }, 300);
-  const navColor = ref<string>('');
-  const fontColor = ref<string>('green');
-  const iconColor = ref<string>('green');
-  const handleScroll = () => {
-    if (document.documentElement.scrollTop > 0) {
-      navColor.value = 'rgba(255, 255, 255, 1)';
-      fontColor.value = 'green';
-      iconColor.value = 'green';
-    } else {
-      navColor.value = '';
-      iconColor.value = 'green';
-      fontColor.value = 'green';
-    }
-  };
-
-  // 点击免费制作
-  const freeMake = () => {
-    router.push('/resume');
-  };
-
-  // 下滑
-  const templeTef = ref<any>(null);
-  const seeMore = () => {
-    templeTef.value.scrollIntoView();
-  };
-
-  // 点击积木创作
-  const legoDesignRef = ref<any>(null);
-  const legoDesign = () => {
-    legoDesignRef.value.scrollIntoView();
-  };
-
-  // 点击成为赞助者
   const router = useRouter();
-  const webcode = () => {
-    router.push('/webcode');
-  };
-
-  // 签到弹窗
-  const dialogAttendanceVisible = ref<boolean>(false);
-  const { token } = appStore.useTokenStore;
-
-  // 每日弹窗控制
-  const lastPopupDate = localStorage.getItem('lastPopupDate');
-  const currentDate = new Date().toLocaleDateString();
-  if (lastPopupDate !== currentDate && token) {
-    dialogAttendanceVisible.value = true;
-    localStorage.setItem('lastPopupDate', currentDate);
-  }
-  const closeAttendanceDialog = () => {
-    dialogAttendanceVisible.value = false;
-  };
 </script>
+
 <style lang="scss" scoped>
-  .index-box {
-    position: relative;
-    z-index: 0;
+  .index-page {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at top left, rgba(46, 204, 113, 0.14), transparent 30%),
+      linear-gradient(180deg, #f8fbf8 0%, #eef5f1 100%);
+  }
+
+  .hero {
+    width: min(1280px, calc(100vw - 48px));
+    margin: 32px auto 24px;
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  .hero-copy,
+  .hero-card {
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(17, 24, 39, 0.06);
+    border-radius: 24px;
+    box-shadow: 0 18px 60px rgba(31, 41, 55, 0.08);
+  }
+
+  .hero-copy {
+    padding: 48px;
+
+    .eyebrow {
+      display: inline-flex;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #e8f7ee;
+      color: #2f7d4c;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+    }
+
+    h1 {
+      margin: 18px 0 12px;
+      font-size: 52px;
+      line-height: 1.05;
+      color: #111827;
+    }
+
+    p {
+      max-width: 560px;
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.7;
+      color: #4b5563;
+    }
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .hero-card {
+    padding: 24px;
+    display: grid;
+    gap: 16px;
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(244, 248, 245, 0.96)),
+      linear-gradient(120deg, #dff5e8, transparent);
+  }
+
+  .hero-stat {
+    padding: 20px;
+    border-radius: 18px;
+    background: #fff;
+    border: 1px solid rgba(47, 125, 76, 0.08);
+
+    strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 18px;
+      color: #1f2937;
+    }
+
+    span {
+      color: #6b7280;
+      line-height: 1.6;
+    }
+  }
+
+  @media (max-width: 960px) {
+    .hero {
+      grid-template-columns: 1fr;
+    }
+
+    .hero-copy {
+      padding: 32px 24px;
+
+      h1 {
+        font-size: 40px;
+      }
+    }
   }
 </style>

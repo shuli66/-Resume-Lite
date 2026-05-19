@@ -78,9 +78,7 @@ class Request {
         config.data = qs.stringify(config.data);
       }
 
-      if (localStorage.getItem('token')) {
-        config.headers.Authorization = localStorage.getItem('token') as string;
-      }
+      // 本地模式不需要 token
 
       this.instance
         .request<any, T>(config)

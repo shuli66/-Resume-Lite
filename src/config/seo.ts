@@ -1,6 +1,6 @@
 // 全局SEO主要内容
-export const title = '猫步简历 - 开源免费 | AI智能简历生成工具';
+export const title = '猫步简历 - 开源免费简历制作工具';
 export const keywords =
-  '开源免费AI简历生成器,AI简历生成,免费简历制作工具,PDF简历导出,JSON简历模板,deepseek简历优化,AI智能润色简历,AI简历诊断,Markdown导出';
+  '开源免费简历制作工具,免费简历模板,PDF简历导出,图片简历导出,JSON简历模板,Markdown导出,在线简历制作';
 export const description =
-  '猫步简历：开源免费AI简历生成器，一键导出高清PDF/JSON/Markdown格式，AI智能润色，AI智能简历诊断，快速生成专业简历模板，100%免费！';
+  '猫步简历：开源免费的简历制作工具，支持模板选择、头像上传、草稿保存，以及 PDF、图片、JSON、Markdown 本地导出。';

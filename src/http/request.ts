@@ -1,19 +1,10 @@
 import Request from './index';
 import { AxiosResponse } from 'axios';
 import CONFIG from '@/config/index';
-import appStore from '@/store';
-import LoginDialog from '@/components/LoginDialog/LoginDialog';
 import { ElMessage } from 'element-plus';
 
 const handleUnauthorized = () => {
-  const { saveToken } = appStore.useTokenStore;
-  const { saveUserInfo } = appStore.useUserInfoStore;
-  const { setUuid } = appStore.useRefreshStore;
-
-  saveToken(''); // 清除token
-  saveUserInfo(''); // 清除用户信息
-  setUuid(); // 全局刷新
-  LoginDialog(true); // 显示登录对话框
+  // 本地模式不需要处理未授权
 };
 
 const http: any = new Request({
@@ -123,9 +114,7 @@ http.streamRequest = (
   const signal = controller.signal;
 
   // 动态设置请求头
-  const headers: Record<string, string> = {
-    Authorization: `${appStore.useTokenStore.token}`
-  };
+  const headers: Record<string, string> = {};
 
   // 判断数据类型，FormData不需要设置Content-Type（浏览器会自动添加）
   let body: BodyInit;

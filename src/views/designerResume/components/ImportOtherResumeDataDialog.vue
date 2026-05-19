@@ -72,7 +72,7 @@
   const route = useRoute();
   const resumeId = ref<string>('');
   const handleOpen = async () => {
-    resumeId.value = route.params.id as string;
+    resumeId.value = (route.query.id || route.params.id || '') as string;
     loading.value = true;
     await getUserTemplateList();
   };

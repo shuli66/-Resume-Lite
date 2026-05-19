@@ -8,16 +8,16 @@
         :show-file-list="false"
         :on-success="handleAvatarSuccess"
         :before-upload="beforeAvatarUpload"
-        accept=".jpg,.jpeg,.png,.gif,.JPG,.JPEG,.PNG,.GIF"
+        accept=".jpg,.jpeg,.png,.gif,.webp,.JPG,.JPEG,.PNG,.GIF,.WEBP"
       >
         <img
-          v-if="module.css.backgroundPath && module.css.backgroundPath.includes('https://')"
-          :src="module.css.backgroundPath"
+          v-if="previewUrl"
+          :src="previewUrl"
           class="avatar"
         />
         <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
       </el-upload>
-      <p class="tips">背景图片大小不能超过3M，仅支持（jpg、jpeg、png、gif）格式</p>
+      <p class="tips">背景图片大小不能超过 5M，仅支持 jpg、jpeg、png、gif、webp 格式</p>
     </el-form-item>
   </div>
 </template>
@@ -25,6 +25,7 @@
   import CONFIG from '@/config';
   import appStore from '@/store';
   import { UploadProps } from 'element-plus';
+  import { resolveFileUrl } from '@/utils/resolveFileUrl';
   import { useModuleWithStyle } from './useModuleWithStyle';
 
   const props = defineProps<{
@@ -35,18 +36,29 @@
   // 选中的module
   const { module } = useModuleWithStyle(props.id, props.customCssProp);
 
+  const previewUrl = computed(() => resolveFileUrl(module.value?.css?.backgroundPath));
+
   // 上传文件地址
   const uploadAddress = () => {
     return CONFIG.serverAddress + '/huajian/upload/file/templateBackgroundImg';
   };
 
   const handleAvatarSuccess: UploadProps['onSuccess'] = (response) => {
-    module.value.css.backgroundPath = response.data.data.fileUrl;
+    const fileUrl = response?.data?.fileUrl || response?.data?.data?.fileUrl;
+    if (!fileUrl) {
+      ElMessage.error('背景图上传失败');
+      return;
+    }
+    module.value.css.backgroundPath = fileUrl;
   };
 
   const beforeAvatarUpload: UploadProps['beforeUpload'] = (rawFile) => {
-    if (rawFile.size / 1024 / 1024 > 3) {
-      ElMessage.error('头像不能大于3M');
+    if (!rawFile.type?.startsWith('image/')) {
+      ElMessage.error('背景图片仅支持图片文件');
+      return false;
+    }
+    if (rawFile.size / 1024 / 1024 > 5) {
+      ElMessage.error('背景图片不能大于 5M');
       return false;
     }
     return true;

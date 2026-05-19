@@ -1,5 +1,6 @@
 import { IModule } from '../../types/IHJNewSchema';
 import themeColorProps, { moduleTitleThemeProps } from '../dicts/themeColorProps';
+import { isUploadedFileUrl, resolveFileUrl } from '@/utils/resolveFileUrl';
 
 // 返回最外层样式
 export const useGetBoxStyle = (props: { module: IModule }) => {
@@ -7,9 +8,8 @@ export const useGetBoxStyle = (props: { module: IModule }) => {
 
   const loadBackgroundImage = (backgroundPath: string, element: any) => {
     if (backgroundPath) {
-      const isOnlineUrl = backgroundPath.includes('https://');
-      if (isOnlineUrl) {
-        return `url(${backgroundPath})`;
+      if (isUploadedFileUrl(backgroundPath)) {
+        return `url(${resolveFileUrl(backgroundPath)})`;
       } else {
         const imageKey = `/src/assets/createTemplateImages/${backgroundPath}`;
         const image = images[imageKey] as { default: string }; // 类型断言

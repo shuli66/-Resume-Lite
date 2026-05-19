@@ -22,7 +22,8 @@
   import { storeToRefs } from 'pinia';
   import pageComponents from '@/views/createTemplate/designer/utils/registerPages';
   import appStore from '@/store';
-  import { getUsertemplateAsync } from '@/http/api/createTemplate';
+  import { getTemplateByIdAsync } from '@/http/api/createTemplate';
+  import { isValidTemplateId } from '@/utils/templateId';
 
   defineProps<{
     showLine: boolean;
@@ -30,14 +31,36 @@
 
   // 初始化JSON数据
   const { HJNewJsonStore, selectedModuleId } = storeToRefs(appStore.useCreateTemplateStore);
+  const setRenderReady = async (ready: boolean) => {
+    await nextTick();
+    (window as any).__RESUME_RENDER_READY__ = ready;
+    document.body.dataset.resumeReady = ready ? 'true' : 'false';
+  };
 
   // 查询用户数据
   const route = useRoute();
   const getUserTemplate = async () => {
-    const data = await getUsertemplateAsync(route.query.id);
-    if (data.data.status === 200) {
-      HJNewJsonStore.value = data.data.data.template_json;
-      HJNewJsonStore.value.props.title = data.data.data.template_title;
+    await setRenderReady(false);
+    const templateId = route.query.id as string;
+    if (!isValidTemplateId(templateId)) {
+      document.body.dataset.resumeReady = 'error';
+      return;
+    }
+
+    try {
+      const data = await getTemplateByIdAsync(templateId);
+      if (data.status === 200 && data.data?.template_json) {
+        HJNewJsonStore.value = data.data.template_json;
+        HJNewJsonStore.value.props.title = data.data.template_title;
+        await nextTick();
+        adjustPageWrapperHeight();
+        await setRenderReady(true);
+      } else {
+        document.body.dataset.resumeReady = 'error';
+      }
+    } catch (error) {
+      console.error('预览页加载简历失败:', error);
+      document.body.dataset.resumeReady = 'error';
     }
   };
 
@@ -72,6 +95,9 @@
   onMounted(() => {
     initClickListen();
     adjustPageWrapperHeight(); // 初始话高度
+    if (route.query.type !== 'page') {
+      setRenderReady(true);
+    }
   });
 
   onBeforeUnmount(() => {
@@ -112,6 +138,9 @@
         await nextTick(() => {
           adjustPageWrapperHeight();
         });
+        if (route.query.type === 'page' && HJNewJsonStore.value.componentsTree?.length) {
+          await setRenderReady(true);
+        }
       }
     },
     {

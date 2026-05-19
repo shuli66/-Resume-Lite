@@ -11,6 +11,13 @@ dist.zip
 node_modules
 dist
 dist-ssr
+backend/.env
+backend/.venv
+backend/venv
+backend/resume.db
+backend/static/uploads
+backend/**/__pycache__
+backend/**/*.pyc
 certs/fullchain.crt
 certs/private.pem
 certs/maobucv.crt

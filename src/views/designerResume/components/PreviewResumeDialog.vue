@@ -43,7 +43,7 @@
 </template>
 
 <script lang="ts" setup>
-  import { ref } from 'vue';
+  import { computed, ref } from 'vue';
   import { Loading } from '@element-plus/icons-vue';
   import VuePdfEmbed from 'vue-pdf-embed';
   import { exportPdfPreview } from '@/utils/pdf';
@@ -60,6 +60,7 @@
   });
 
   const route = useRoute();
+  const currentResumeId = computed(() => (route.query.id || route.params.id || '') as string);
   const loading = ref(false);
   const error = ref('');
   const pdfUrl = ref('');
@@ -106,7 +107,7 @@
       }
 
       // 获取PDF Blob
-      const data: any = await exportPdfPreview(route.params.id as string);
+      const data: any = await exportPdfPreview(currentResumeId.value);
 
       if (data.blob) {
         // 创建对象URL用于预览

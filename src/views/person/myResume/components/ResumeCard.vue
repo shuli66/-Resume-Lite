@@ -56,6 +56,12 @@
 
   // 获取简历标题
   const getResumeTitle = (cardData: any) => {
+    if (cardData.TITLE) {
+      return cardData.TITLE;
+    }
+    if (cardData.title) {
+      return cardData.title;
+    }
     if (cardData.template_json && cardData.template_json.config && cardData.template_json.config.title) {
       return cardData.template_json.config.title;
     }
@@ -80,7 +86,10 @@
       resetResumeJson(); // 重置json数据
       selectedModuleId.value = ''; // 重置选中模块
       router.push({
-        path: `/designResume/${props.cardData.template_id}`
+        path: '/designer',
+        query: {
+          id: props.cardData.template_id
+        }
       });
     }
   };

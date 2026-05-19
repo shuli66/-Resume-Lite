@@ -77,9 +77,9 @@
     if (token) {
       const { userInfo } = appStore.useUserInfoStore;
       config.user = {
-        id: userInfo._id,
-        username: userInfo.name,
-        avatar: userInfo.photos.profilePic.url,
+        id: userInfo._id || 'local-user',
+        username: userInfo.name || '本地用户',
+        avatar: userInfo.avatar || '',
         likeIds: []
       };
       return true;

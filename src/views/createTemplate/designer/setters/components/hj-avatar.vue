@@ -7,11 +7,11 @@
       :show-file-list="false"
       :on-success="handleAvatarSuccess"
       :before-upload="beforeAvatarUpload"
-      accept=".jpg,.jpeg,.png,.gif,.JPG,.JPEG,.PNG,.GIF"
+      accept=".jpg,.jpeg,.png,.gif,.webp,.JPG,.JPEG,.PNG,.GIF,.WEBP"
     >
       <img
-        v-if="moduleItem.dataSource[keyValue].value"
-        :src="moduleItem.dataSource[keyValue].value"
+        v-if="previewUrl"
+        :src="previewUrl"
         class="avatar"
       />
       <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
@@ -19,7 +19,7 @@
     <div class="tips-box">
       <slot name="label-right"></slot>
       <span>{{ moduleItem.dataSource[keyValue].label || '上传照片' }}</span>
-      <p class="tips">头像大小不能超过3M，仅支持（jpg、jpeg、png、gif）格式</p>
+      <p class="tips">点击左侧方框上传头像，支持 jpg、jpeg、png、gif、webp，大小不超过 5M。</p>
     </div>
   </div>
 </template>
@@ -29,6 +29,7 @@
   import { UploadProps } from 'element-plus';
   import { useGetSelectedModule } from '../../hooks/useGetSelectedModule';
   import { IModule } from '@/views/createTemplate/types/IHJNewSchema';
+  import { resolveFileUrl } from '@/utils/resolveFileUrl';
 
   const props = defineProps<{
     modelValue: string;
@@ -40,18 +41,29 @@
   // 选中的module
   const moduleItem = useGetSelectedModule(props.module.id);
 
+  const previewUrl = computed(() => resolveFileUrl(moduleItem.dataSource[props.keyValue]?.value));
+
   // 上传文件地址
   const uploadAddress = () => {
     return CONFIG.serverAddress + '/huajian/upload/file/avatar';
   };
 
   const handleAvatarSuccess: UploadProps['onSuccess'] = (response) => {
-    moduleItem.dataSource[props.keyValue].value = response.data.data.fileUrl;
+    const fileUrl = response?.data?.fileUrl || response?.data?.data?.fileUrl;
+    if (response?.status !== 200 || !fileUrl) {
+      ElMessage.error(response?.message || '头像上传失败');
+      return;
+    }
+    moduleItem.dataSource[props.keyValue].value = fileUrl;
   };
 
   const beforeAvatarUpload: UploadProps['beforeUpload'] = (rawFile) => {
-    if (rawFile.size / 1024 / 1024 > 3) {
-      ElMessage.error('头像不能大于3M');
+    if (!rawFile.type?.startsWith('image/')) {
+      ElMessage.error('头像仅支持图片文件');
+      return false;
+    }
+    if (rawFile.size / 1024 / 1024 > 5) {
+      ElMessage.error('头像不能大于 5M');
       return false;
     }
     return true;
@@ -75,6 +87,7 @@
         img {
           width: 100%;
           height: 100%;
+          object-fit: cover;
         }
       }
     }

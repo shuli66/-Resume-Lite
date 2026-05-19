@@ -6,7 +6,6 @@
       @generate-report="generateReport"
       @generate-report-new="generateReportNew"
       @reset="reset"
-      @publish-comment="publishComment"
     ></design-nav>
     <!-- 内容区域 -->
     <div class="bottom">
@@ -40,15 +39,6 @@
           </template>
         </component>
 
-        <!-- 评论组件 -->
-        <div ref="commentRef">
-          <comment-com
-            v-config:open_comment
-            :comment-type-id="id"
-            comment-type="resumeOnline"
-            width="820px"
-          ></comment-com>
-        </div>
         <!-- 回到顶部 -->
         <el-backtop :right="365" :bottom="50" target="#print">
           <div
@@ -109,6 +99,7 @@
   import appStore from '@/store';
   import { storeToRefs } from 'pinia';
   import { useRoute } from 'vue-router';
+  import { cloneDeep } from 'lodash';
   import { CScrollbar } from 'c-scrollbar'; // 滚动条
   import DesignNav from './components/DesignNav.vue';
   import { ElMessage } from 'element-plus';
@@ -121,8 +112,10 @@ import { nextTick } from 'vue';
     getResetTemplateInfoAsync,
     addMakeResumeCountAsync
   } from '@/http/api/resume';
+  import IMPORT_JSON from '@/schema/import';
   import printHtml from '@/utils/print';
   import resumeBackgroundComponents from '@/utils/registerResumeBackgroundCom';
+  import { applyTemplateVariant } from '@/utils/templateVariant';
   import { exportPdf, exportPNG } from '@/utils/pdf';
 
   const { cptTitle } = storeToRefs(appStore.useSelectMaterialStore);
@@ -131,23 +124,40 @@ import { nextTick } from 'vue';
   const { setUuid } = appStore.useUuidStore;
   const { resumeJsonNewStore } = storeToRefs(appStore.useResumeJsonNewStore); // store里的模板数据
   const route = useRoute();
-  const { id } = route.query; // 模板id和模板名称
+  const resumeId = computed(() => route.query.id as string | undefined);
 
   // 查询简历数据，有草稿返回草稿，没有草稿返回简历数据
-  const resetStoreAndLocal = async (isReset = false, ID = id) => {
+  const resetStoreAndLocal = async (isReset = false, ID = resumeId.value) => {
     let TEMPLATE_JSON: IDESIGNJSON;
     let data;
-    if (isReset) {
-      data = await getResetTemplateInfoAsync(ID); // 重置
-    } else {
-      data = await getTemplateInfoAsync(ID);
-    }
-    if (data.data.status === 200) {
-      TEMPLATE_JSON = data.data.data as IDESIGNJSON;
-    } else {
+    try {
+      if (isReset) {
+        data = await getResetTemplateInfoAsync(ID); // 重置
+      } else {
+        data = await getTemplateInfoAsync(ID);
+      }
+
+      // 检查响应格式
+      if (data && data.status === 200 && data.data) {
+        TEMPLATE_JSON = data.data as IDESIGNJSON;
+        if (!TEMPLATE_JSON.COMPONENTS?.length) {
+          const fallbackTemplate = cloneDeep(IMPORT_JSON);
+          TEMPLATE_JSON = applyTemplateVariant(
+            fallbackTemplate as unknown as any,
+            String(TEMPLATE_JSON.ID || ID || ''),
+            TEMPLATE_JSON.NAME || TEMPLATE_JSON.TITLE
+          ) as unknown as IDESIGNJSON;
+        }
+      } else {
+        ElMessage.error('查询模板失败！');
+        return;
+      }
+    } catch (error) {
+      console.error('查询模板错误:', error);
       ElMessage.error('查询模板失败！');
       return;
     }
+
     changeResumeJsonData(TEMPLATE_JSON); // 更改store的数据
     setUuid();
     console.log('简历JSON数据', resumeJsonNewStore.value);
@@ -228,10 +238,10 @@ import { nextTick } from 'vue';
     try {
       if (type === 'pdf') {
         currentExportUrl = '/huajian/pdf/getPdf';
-        await exportPdf(id as string, height);
+        await exportPdf(resumeId.value as string, height);
       } else {
         currentExportUrl = '/huajian/pdf/getPNG';
-        await exportPNG(id as string, height);
+        await exportPNG(resumeId.value as string, height);
       }
       clearInterval(timer);
       percentage.value = 100;
@@ -239,7 +249,10 @@ import { nextTick } from 'vue';
       clearInterval(timer);
       dialogVisible.value = false;
       percentage.value = 10;
-      console.error('导出取消:', error);
+      if ((error as any)?.message !== 'canceled') {
+        ElMessage.error('导出失败，请确认后端服务已启动并稍后重试');
+      }
+      console.error('导出失败:', error);
     } finally {
       currentExportUrl = '';
     }
@@ -388,12 +401,6 @@ import { nextTick } from 'vue';
   };
   const reduceSize = (number: number) => {
     sizeCenter.value = number;
-  };
-
-  // 滚动到发表评论区域
-  const commentRef = ref<any>(null);
-  const publishComment = () => {
-    commentRef.value.scrollIntoView({ behavior: 'smooth' });
   };
 
   // 页面销毁

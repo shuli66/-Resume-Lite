@@ -2,9 +2,10 @@
   <div class="card-wraper" @mouseover="mouseover" @mouseleave="mouseleave">
     <div class="template-card-box">
       <img
-        :src="cardData.template_cover"
-        :alt="cardData.template_title || '模版预览'"
-        :title="cardData.template_title"
+        :src="coverUrl"
+        :alt="templateTitle || '模版预览'"
+        :title="templateTitle"
+        @error="handleCoverError"
       />
       <!-- 遮罩层 -->
       <div ref="maskLayerRef" class="mask-layer">
@@ -18,30 +19,32 @@
     <div class="viewer-box">
       <!-- 模板作者 -->
       <div class="create-user">
-        <el-tooltip :content="cardData.template_title" placement="top" :disabled="!isTitleOverflow">
-          <span ref="nameRef" class="name">{{ cardData.template_title }}</span>
+        <el-tooltip :content="templateTitle" placement="top" :disabled="!isTitleOverflow">
+          <span ref="nameRef" class="name">{{ templateTitle }}</span>
         </el-tooltip>
       </div>
       <div class="icon-box">
-        <svg-icon
-          v-config:open_comment
-          icon-name="icon-pinglun1"
-          color="#a3abb1"
-          size="19px"
-        ></svg-icon>
         <svg-icon icon-name="icon-jibenziliao" color="#a3abb1" size="19px"></svg-icon>
-        <span class="number">{{ formatViews(cardData.template_views) }}</span>
+        <span class="number">{{ formatViews(templateViews) }}</span>
       </div>
     </div>
   </div>
 
   <PreviewImage v-show="dialogVisible" @close="close">
-    <img class="previewImg" :src="cardData.template_cover" alt="" srcset="" />
+    <img class="previewImg" :src="coverUrl" alt="" srcset="" />
   </PreviewImage>
 </template>
 <script setup lang="ts">
-  import { ref, nextTick, watch, onMounted } from 'vue';
+  import { computed, ref, nextTick, watch, onMounted } from 'vue';
   import PreviewImage from '@/components/PreviewImage/PreviewImage.vue';
+  import { resolveFileUrl } from '@/utils/resolveFileUrl';
+  import templateCover1 from '@/assets/images/template1.png';
+  import templateCover2 from '@/assets/images/template2.png';
+  import templateCover3 from '@/assets/images/template3.png';
+  import templateCover4 from '@/assets/images/template4.png';
+  import templateCover5 from '@/assets/images/template5.png';
+  import templateCover6 from '@/assets/images/template6.png';
+
   const props = defineProps<{
     cardData: any;
   }>();
@@ -50,6 +53,36 @@
   const maskLayerRef = ref<any>(null);
   const nameRef = ref<HTMLElement | null>(null);
   const isTitleOverflow = ref(false);
+  const coverLoadFailed = ref(false);
+  const fallbackCovers = [
+    templateCover1,
+    templateCover2,
+    templateCover3,
+    templateCover4,
+    templateCover5,
+    templateCover6
+  ];
+
+  const templateTitle = computed(() => props.cardData?.template_title || props.cardData?.NAME || '简历模板');
+  const templateViews = computed(() => props.cardData?.template_views ?? props.cardData?.VIEWS ?? 0);
+  const rawCoverUrl = computed(
+    () =>
+      props.cardData?.template_cover ||
+      props.cardData?.previewUrl ||
+      props.cardData?.seo?.imageUrl ||
+      ''
+  );
+  const fallbackCover = computed(() => {
+    const key = String(props.cardData?.ID || props.cardData?._id || props.cardData?.id || templateTitle.value);
+    const hash = key.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
+    return fallbackCovers[hash % fallbackCovers.length];
+  });
+  const coverUrl = computed(() => {
+    if (coverLoadFailed.value || !rawCoverUrl.value) {
+      return fallbackCover.value;
+    }
+    return resolveFileUrl(rawCoverUrl.value);
+  });
 
   // 检测标题是否溢出
   const checkTitleOverflow = () => {
@@ -62,9 +95,16 @@
 
   // 监听cardData变化，重新检测溢出
   watch(
-    () => props.cardData.template_title,
+    () => templateTitle.value,
     () => {
       checkTitleOverflow();
+    }
+  );
+
+  watch(
+    () => [props.cardData?.ID, props.cardData?._id, props.cardData?.id, rawCoverUrl.value],
+    () => {
+      coverLoadFailed.value = false;
     }
   );
 
@@ -74,11 +114,11 @@
   });
 
   // 格式化使用人数显示
-  function formatViews(views) {
+  function formatViews(views: number) {
     if (views >= 100000000) {
       return (views / 100000000).toFixed(1) + '亿+';
     } else if (views >= 10000000) {
-      return (views / 10000000).toFixed(1) + '千+';
+      return (views / 10000000).toFixed(1) + '千万+';
     } else if (views >= 10000) {
       return (views / 10000).toFixed(1) + '万+';
     } else if (views >= 1000) {
@@ -92,10 +132,14 @@
 
   // 鼠标移入显示遮罩层
   const mouseover = () => {
-    maskLayerRef.value.style.opacity = 1;
+    if (maskLayerRef.value) {
+      maskLayerRef.value.style.opacity = 1;
+    }
   };
   const mouseleave = () => {
-    maskLayerRef.value.style.opacity = 0;
+    if (maskLayerRef.value) {
+      maskLayerRef.value.style.opacity = 0;
+    }
   };
 
   // 点击立即制作
@@ -110,6 +154,9 @@
   };
   const close = () => {
     dialogVisible.value = false;
+  };
+  const handleCoverError = () => {
+    coverLoadFailed.value = true;
   };
 </script>
 <style lang="scss" scoped>
@@ -175,6 +222,8 @@
       img {
         width: 100%;
         height: 100%;
+        object-fit: contain;
+        background: #f8fafc;
       }
 
       .mask-layer {

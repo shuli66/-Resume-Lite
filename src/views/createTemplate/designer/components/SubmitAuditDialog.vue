@@ -249,7 +249,12 @@
   };
 
   const handleAvatarSuccess: UploadProps['onSuccess'] = (response) => {
-    ruleForm.templateCover = response.data.data.fileUrl;
+    const fileUrl = response?.data?.fileUrl || response?.data?.data?.fileUrl;
+    if (!fileUrl) {
+      ElMessage.error('模板封面上传失败');
+      return;
+    }
+    ruleForm.templateCover = fileUrl;
   };
 
   const beforeAvatarUpload: UploadProps['beforeUpload'] = (rawFile) => {

@@ -19,15 +19,19 @@
       <template v-else>
         <div v-for="(item, index) in templateList" :key="index" class="card-box">
           <!-- 选中标记 -->
-          <div v-if="route.query.id == item.ID" class="current-mark-bgc"></div>
-          <div v-if="route.query.id == item.ID" class="current-mark">
+          <div v-if="route.query.id == getTemplateId(item)" class="current-mark-bgc"></div>
+          <div v-if="route.query.id == getTemplateId(item)" class="current-mark">
             <svg-icon icon-name="icon-duigou_kuai" color="#fff" size="16px"></svg-icon>
           </div>
           <!-- 遮罩层 -->
           <div v-else class="item-masks">
             <div class="button" @click="switchTemplate(item)"> 切换模板 </div>
           </div>
-          <el-image style="width: 100%; height: 100%" :src="item.previewUrl" fit="scale-down" />
+          <el-image
+            style="width: 100%; height: 100%"
+            :src="getCoverUrl(item)"
+            fit="scale-down"
+          />
         </div>
       </template>
     </div>
@@ -38,6 +42,14 @@
   import appStore from '@/store';
   import { ElMessageBox } from 'element-plus';
   import 'element-plus/es/components/message-box/style/index';
+  import { resolveFileUrl } from '@/utils/resolveFileUrl';
+  import { getTemplateId, isValidTemplateId } from '@/utils/templateId';
+  import templateCover1 from '@/assets/images/template1.png';
+  import templateCover2 from '@/assets/images/template2.png';
+  import templateCover3 from '@/assets/images/template3.png';
+  import templateCover4 from '@/assets/images/template4.png';
+  import templateCover5 from '@/assets/images/template5.png';
+  import templateCover6 from '@/assets/images/template6.png';
 
   const emit = defineEmits(['closeSwitchDrawer']);
   interface IDrawer {
@@ -64,11 +76,29 @@
       templateList.value = data.data.list;
       isShowSkeleton.value = false;
     } else {
-      ElMessage.error(data.data.message);
+      ElMessage.error(data.message);
       isShowSkeleton.value = false;
     }
   };
   getTemplateList();
+
+  const fallbackCovers = [
+    templateCover1,
+    templateCover2,
+    templateCover3,
+    templateCover4,
+    templateCover5,
+    templateCover6
+  ];
+  const getCoverUrl = (item: any) => {
+    const rawUrl = item?.template_cover || item?.previewUrl || item?.seo?.imageUrl || '';
+    if (rawUrl) {
+      return resolveFileUrl(rawUrl);
+    }
+    const key = String(getTemplateId(item) || item?.template_title || item?.NAME || '');
+    const hash = key.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
+    return fallbackCovers[hash % fallbackCovers.length];
+  };
 
   // 关闭抽屉
   const closeSwitchDrawer = () => {
@@ -81,7 +111,12 @@
   const route = useRoute();
   const { setUuid } = appStore.useUuidStore;
   const { resetSelectModel } = appStore.useSelectMaterialStore;
-  const switchTemplate = async (item: { ID: any }) => {
+  const switchTemplate = async (item: any) => {
+    const templateId = getTemplateId(item);
+    if (!isValidTemplateId(templateId)) {
+      ElMessage.error('模板数据异常，无法切换');
+      return;
+    }
     ElMessageBox.confirm('请确保当前简历数据已保存草稿，切换新模板后需要重新填写数据！', '警告', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -89,9 +124,9 @@
     })
       .then(async () => {
         const path = route.path;
-        router.replace(`${path}?id=${item.ID}`);
+        router.replace(`${path}?id=${templateId}`);
         resetSelectModel(); // 重置选中模块
-        resetStoreAndLocal(false, item.ID);
+        resetStoreAndLocal(false, templateId);
         await nextTick();
         setUuid();
         ElMessage.success('切换成功');

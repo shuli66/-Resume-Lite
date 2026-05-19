@@ -13,7 +13,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { getAssetsImagesFile } from '@/utils/common';
+  import { getAssetsImagesFile } from '@/utils/assetsImages';
   const list = ref<any>([
     {
       title: '实习简历',

@@ -40,11 +40,11 @@
     ></process-bar-dialog>
   </div>
 
-  <!-- AI JSON转md -->
-  <ai-json-to-md-drawer
-    :drawer="aiToMdDrawer"
-    @close-ai-optimize-drawer="closeAiDrawer"
-  ></ai-json-to-md-drawer>
+  <!-- Markdown 导出 -->
+  <markdown-export-drawer
+    :drawer="markdownDrawerVisible"
+    @close-markdown-drawer="closeMarkdownDrawer"
+  ></markdown-export-drawer>
 
   <!-- 预览弹窗 -->
   <preview-resume-dialog
@@ -58,28 +58,30 @@
   import DataConfig from '../createTemplate/designer/components/DataConfig.vue';
   import appStore from '@/store';
   import { storeToRefs } from 'pinia';
-  import { getTemplateByIdAsync, getUsertemplateAsync } from '@/http/api/createTemplate';
+  import { getTemplateByIdAsync } from '@/http/api/createTemplate';
   import { closeGlobalLoading, getUuid } from '@/utils/common';
   import { nextTick } from 'vue';
   import pageSchemas from '../createTemplate/designer/schema/pageSchema';
-  import { useRoute } from 'vue-router';
+  import { useRoute, useRouter } from 'vue-router';
   import ResumeRender from '../createTemplate/designer/components/ResumeRender.vue';
   import PageEditorList from './components/PageEditorList.vue';
   import { exportPdfNew, exportPNGNew } from '@/utils/pdf';
   import ProcessBarDialog from '@/components/ProcessBarDialog/ProcessBarDialog.vue';
-  import { useHead } from '@vueuse/head';
   import GlobalThemeSettingBar from '../createTemplate/designer/components/GlobalThemeSettingBar.vue';
   import { title } from '@/config/seo';
   import NoDataVue from '@/components/NoData/NoData.vue';
-  import AiJsonToMdDrawer from './components/AiJsonToMdDrawer.vue';
+  import MarkdownExportDrawer from './components/MarkdownExportDrawer.vue';
   import PreviewResumeDialog from './components/PreviewResumeDialog.vue';
   import FileSaver from 'file-saver';
+  import { isValidTemplateId } from '@/utils/templateId';
 
   const isLoading = ref(true);
   const { HJNewJsonStore, selectedPageName, fromAiGenerate } = storeToRefs(
     appStore.useCreateTemplateStore
   );
   const route = useRoute();
+  const router = useRouter();
+  const currentResumeId = computed(() => (route.query.id || route.params.id || '') as string);
 
   // 响应式缩放比例
   const zoomScale = ref(1);
@@ -100,18 +102,30 @@
 
   // 查询模版数据
   const getTemplateData = async () => {
-    isLoading.value = true;
-    const data = await getTemplateByIdAsync(route.params.id);
-    if (data.status === 200) {
-      HJNewJsonStore.value = data.data.template_json;
-      HJNewJsonStore.value.props.title = data.data.template_title;
-      ElMessage.success('初始化成功');
-      useHead({
-        title: HJNewJsonStore.value.props.title || title
-      });
+    if (!isValidTemplateId(currentResumeId.value)) {
+      ElMessage.error('模板链接无效，请重新选择模板');
       isLoading.value = false;
-    } else {
-      defaultTemplate();
+      router.replace('/template');
+      return;
+    }
+    isLoading.value = true;
+    try {
+      const data = await getTemplateByIdAsync(currentResumeId.value);
+      if (data.status === 200 && data.data?.template_json) {
+        HJNewJsonStore.value = data.data.template_json;
+        HJNewJsonStore.value.props.title = data.data.template_title;
+        ElMessage.success('初始化成功');
+        document.title = HJNewJsonStore.value.props.title || title;
+      } else {
+        ElMessage.error(data.message || '模板不存在，请重新选择模板');
+        router.replace('/template');
+      }
+    } catch (error) {
+      ElMessage.error('模板加载失败，请确认后端服务已启动');
+      console.error('模板加载失败:', error);
+      router.replace('/template');
+    } finally {
+      isLoading.value = false;
     }
   };
 
@@ -122,21 +136,6 @@
     resetKey.value++; // 增加key，强制重新渲染
   };
 
-  // 查询用户数据
-  const getUserTemplate = async () => {
-    const data = await getUsertemplateAsync(route.params.id);
-    if (data.data.status === 200) {
-      HJNewJsonStore.value = data.data.data.template_json;
-      HJNewJsonStore.value.props.title = data.data.data.template_json.config.title;
-      useHead({
-        title: HJNewJsonStore.value.props.title || title
-      });
-      isLoading.value = false;
-    } else {
-      defaultTemplate();
-    }
-  };
-
   // 默认模版数据
   const defaultTemplate = () => {
     HJNewJsonStore.value = pageSchemas[selectedPageName.value];
@@ -144,18 +143,13 @@
     isLoading.value = false;
   };
 
-  const { token } = appStore.useTokenStore;
-  if (token) {
-    // 如果是从AI智能生成简历跳转过来，则不查询模版
-    console.log('fromAiGenerate', fromAiGenerate.value);
-    if (!fromAiGenerate.value) {
-      // 查询用户简历
-      getUserTemplate();
-    } else {
-      isLoading.value = false;
-    }
-  } else {
+  if (!fromAiGenerate.value && currentResumeId.value) {
     getTemplateData();
+  } else if (!fromAiGenerate.value && !currentResumeId.value) {
+    ElMessage.error('请先选择一个模板');
+    router.replace('/template');
+  } else {
+    isLoading.value = false;
   }
 
   // 初始化和窗口变化事件绑定
@@ -185,32 +179,45 @@
       }
     }, 500);
     try {
+      if (!isValidTemplateId(currentResumeId.value)) {
+        throw new Error('缺少有效的模板ID，无法导出');
+      }
       if (type === 'pdf') {
         currentExportUrl = '/huajian/pdf/getPdf';
-        await exportPdfNew(route.params.id as string);
+        await exportPdfNew(currentResumeId.value);
       } else {
         currentExportUrl = '/huajian/pdf/getPNG';
-        await exportPNGNew(route.params.id as string);
+        await exportPNGNew(currentResumeId.value);
       }
       clearInterval(timer);
+      currentExportUrl = '';
       percentage.value = 100;
-      // 查询用简币信息
-      const { getUserIntegralTotal } = appStore.useUserInfoStore;
-      getUserIntegralTotal();
+      ElMessage.success('导出完成，文件已开始下载');
+      window.setTimeout(() => {
+        if (percentage.value === 100) {
+          dialogVisible.value = false;
+          nextTick(() => {
+            percentage.value = 10;
+          });
+        }
+      }, 1200);
     } catch (error) {
       clearInterval(timer);
       dialogVisible.value = false;
       percentage.value = 10;
-      console.error('导出取消:', error);
+      if ((error as any)?.message !== 'canceled') {
+        ElMessage.error('导出失败，请确认后端服务已启动并稍后重试');
+      }
+      console.error('导出失败:', error);
     } finally {
       currentExportUrl = '';
     }
   };
 
   // 导出为Markdown
-  const aiToMdDrawer = ref(false); // ai json to md drawer
+  const markdownDrawerVisible = ref(false);
   const downloadMD = () => {
-    aiToMdDrawer.value = true;
+    markdownDrawerVisible.value = true;
   };
 
   // 导出为JSON
@@ -240,9 +247,9 @@
     }
   };
 
-  // 关闭AI转md抽屉
-  const closeAiDrawer = () => {
-    aiToMdDrawer.value = false;
+  // 关闭 Markdown 导出抽屉
+  const closeMarkdownDrawer = () => {
+    markdownDrawerVisible.value = false;
   };
 
   // 关闭进度弹窗

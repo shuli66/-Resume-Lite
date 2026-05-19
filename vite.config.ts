@@ -3,7 +3,6 @@ import type { UserConfig } from 'vite';
 import { createVitePlugins } from './build/vite/plugin';
 import { wrapperEnv } from './build/utils';
 import autoprefixer from 'autoprefixer';
-import compression from 'vite-plugin-compression';
 import { ViteImageOptimizer } from 'vite-plugin-image-optimizer';
 import path from 'path';
 import chrome from 'puppeteer';
@@ -14,15 +13,59 @@ import templates from './public/static/templates.json';
 
 const fs = require('fs');
 
-const isProduction = process.env.VITE_ENV === 'production';
-const isDev = !isProduction;
+const copyPublicCoreFiles = (outDir: string) => {
+  const publicDir = path.resolve(__dirname, 'public');
+  const outputDir = path.resolve(__dirname, outDir);
+  const keepEntries = [
+    'ads.txt',
+    'robots.txt',
+    'site.webmanifest',
+    'sitemap.xml',
+    'favicon.ico',
+    'favicon-16x16.ico',
+    'favicon-32x32.ico',
+    'favicon-48x48.ico',
+    'favicon-16x16.png',
+    'favicon-32x32.png',
+    'favicon-48x48.png',
+    'favicon-57x57.png',
+    'favicon-60x60.png',
+    'favicon-72x72.png',
+    'favicon-76x76.png',
+    'favicon-96x96.png',
+    'favicon-114x114.png',
+    'favicon-120x120.png',
+    'favicon-128x128.png',
+    'favicon-144x144.png',
+    'favicon-152x152.png',
+    'favicon-180x180.png',
+    'favicon-192x192.png',
+    'favicon-384x384.png',
+    'favicon-512x512.png',
+    'static/iconfont',
+    'static/native-events.js',
+    'static/templates.json'
+  ];
+
+  keepEntries.forEach((entry) => {
+    const source = path.join(publicDir, entry);
+    if (!fs.existsSync(source)) return;
+
+    const target = path.join(outputDir, entry);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.cpSync(source, target, { recursive: true });
+  });
+};
 
 export default defineConfig(async ({ command, mode }: ConfigEnv): Promise<UserConfig> => {
   const root = process.cwd();
   const isBuild = command === 'build';
   const env = loadEnv(mode, root);
   const viteEnv = wrapperEnv(env);
-  const { VITE_OUTPUT_DIR } = viteEnv;
+  const { VITE_ENV, VITE_OUTPUT_DIR, VITE_BUILD_MODE } = viteEnv;
+  const isProduction = VITE_ENV === 'production';
+  const isDev = !isProduction;
+  const shouldPrerender = isBuild && VITE_BUILD_MODE === 'ssr';
 
   console.log('Building in:', isBuild ? 'production' : 'development');
   console.log('Environment variables:', viteEnv);
@@ -36,6 +79,7 @@ export default defineConfig(async ({ command, mode }: ConfigEnv): Promise<UserCo
     build: {
       sourcemap: isDev,
       outDir: VITE_OUTPUT_DIR,
+      copyPublicDir: false,
       cssCodeSplit: false,
       reportCompressedSize: false,
       target: 'esnext',
@@ -109,6 +153,7 @@ export default defineConfig(async ({ command, mode }: ConfigEnv): Promise<UserCo
     plugins: [
       ...(await createVitePlugins(viteEnv, isBuild)),
       ViteImageOptimizer({
+        includePublic: false,
         png: {
           quality: 65,
           compressionLevel: 9
@@ -126,13 +171,19 @@ export default defineConfig(async ({ command, mode }: ConfigEnv): Promise<UserCo
           lossless: false
         }
       }),
-      compression(),
+      {
+        name: 'copy-core-public-files',
+        closeBundle: async () => {
+          if (!isBuild) return;
+          copyPublicCoreFiles(VITE_OUTPUT_DIR);
+        }
+      },
       {
         name: 'puppeteer-prerender',
         closeBundle: async () => {
           if (!isBuild) return;
-          console.log('process.env.VITE_BUILD_MODE', process.env.VITE_BUILD_MODE);
-          const buildMode = process.env.VITE_BUILD_MODE;
+          console.log('VITE_BUILD_MODE', VITE_BUILD_MODE);
+          const buildMode = VITE_BUILD_MODE;
           if (buildMode !== 'ssr') return;
 
           const app = express();
@@ -361,51 +412,54 @@ export default defineConfig(async ({ command, mode }: ConfigEnv): Promise<UserCo
           }
         }
       },
-      // ✅ prerender 插件
-      prerender({
-        staticDir: path.resolve(__dirname, VITE_OUTPUT_DIR),
-        routes: ['/'],
-        postProcess: (context) => {
-          const dataPath = path.resolve(__dirname, '.temp/prerender-data.json');
+      ...(shouldPrerender
+        ? [
+            prerender({
+              staticDir: path.resolve(__dirname, VITE_OUTPUT_DIR),
+              routes: ['/'],
+              postProcess: (context) => {
+                const dataPath = path.resolve(__dirname, '.temp/prerender-data.json');
 
-          if (!context || !context.html) {
-            console.warn('⚠️ context.html 不存在，可能未正确渲染');
-            return context;
-          }
-
-          // 只对根路由 / 进行替换
-          if (context.route === '/') {
-            if (fs.existsSync(dataPath)) {
-              try {
-                const data = JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
-                // 尝试替换占位符
-                if (context.html.includes('<div id="footer"></div>')) {
-                  context.html = context.html.replace(
-                    '<div id="footer"></div>',
-                    `${data.FOOTER_HTML}`
-                  );
-                } else if (context.html.includes('<div class="global-footer-box"')) {
-                  // 如果占位符已被替换，尝试替换整个footer部分
-                  context.html = context.html.replace(
-                    /<div class="global-footer-box"[^>]*>[\s\S]*?<\/div>/,
-                    `${data.FOOTER_HTML}`
-                  );
+                if (!context || !context.html) {
+                  console.warn('⚠️ context.html 不存在，可能未正确渲染');
+                  return context;
                 }
-                return context;
-              } catch (err) {
-                console.error('❌ 解析 prerender-data.json 失败:', err);
+
+                // 只对根路由 / 进行替换
+                if (context.route === '/') {
+                  if (fs.existsSync(dataPath)) {
+                    try {
+                      const data = JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
+                      // 尝试替换占位符
+                      if (context.html.includes('<div id="footer"></div>')) {
+                        context.html = context.html.replace(
+                          '<div id="footer"></div>',
+                          `${data.FOOTER_HTML}`
+                        );
+                      } else if (context.html.includes('<div class="global-footer-box"')) {
+                        // 如果占位符已被替换，尝试替换整个footer部分
+                        context.html = context.html.replace(
+                          /<div class="global-footer-box"[^>]*>[\s\S]*?<\/div>/,
+                          `${data.FOOTER_HTML}`
+                        );
+                      }
+                      return context;
+                    } catch (err) {
+                      console.error('❌ 解析 prerender-data.json 失败:', err);
+                      return context;
+                    }
+                  } else {
+                    console.warn('⚠️ prerender-data.json 不存在于 .temp/，请检查是否成功生成');
+                    return context;
+                  }
+                }
+
+                // 非根路由，原样返回不做处理
                 return context;
               }
-            } else {
-              console.warn('⚠️ prerender-data.json 不存在于 .temp/，请检查是否成功生成');
-              return context;
-            }
-          }
-
-          // 非根路由，原样返回不做处理
-          return context;
-        }
-      })
+            })
+          ]
+        : [])
     ],
     esbuild: {
       logOverride: { 'this-is-undefined-in-esm': 'silent' }

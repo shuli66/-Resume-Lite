@@ -1,4 +1,5 @@
 import { IHJNewSchema, IModule } from '../../types/IHJNewSchema';
+import { isUploadedFileUrl, resolveFileUrl } from '@/utils/resolveFileUrl';
 
 // 使用 import.meta.glob 来加载资产目录下的所有图片
 const images = import.meta.glob('/src/assets/createTemplateImages/*', { eager: true });
@@ -7,9 +8,8 @@ const images = import.meta.glob('/src/assets/createTemplateImages/*', { eager: t
 export const useGetCustomStyle = (module: IModule | IHJNewSchema, prop: string) => {
   const loadBackgroundImage = (backgroundPath: string, element: any) => {
     if (backgroundPath) {
-      const isOnlineUrl = backgroundPath.includes('https://');
-      if (isOnlineUrl) {
-        return `url(${backgroundPath})`;
+      if (isUploadedFileUrl(backgroundPath)) {
+        return `url(${resolveFileUrl(backgroundPath)})`;
       } else {
         const imageKey = `/src/assets/createTemplateImages/${backgroundPath}`;
         const image = images[imageKey] as { default: string }; // 类型断言

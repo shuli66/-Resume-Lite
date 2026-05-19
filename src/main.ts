@@ -7,12 +7,8 @@ import 'element-plus/es/components/message-box/style/index';
 // 注册所有图标
 import SvgIcon from '@/components/SvgIcon/SvgIcon.vue';
 import elementIcons from '@/components/SvgIcon/svgicon';
-// 颜色选择控件
-import ColorPicker from 'colorpicker-v3';
-import 'colorpicker-v3/style.css';
 // 字体文件
 import '@/assets/font/font.css';
-import '@/views/LegoDesigner/assets/font/legoFont.css';
 
 // 滚动条
 import CScrollbar from 'c-scrollbar';
@@ -31,16 +27,9 @@ import 'default-passive-events';
 
 import VueDOMPurifyHTML from 'vue-dompurify-html';
 
-import UndrawUi from './components/packages/index';
-
 import { userAgent } from '@/utils/userAgent';
 
 import '@/style/article/github-markdown-light.css';
-
-import contextmenu from 'v-contextmenu';
-import 'v-contextmenu/dist/themes/default.css';
-
-import configDirectives from '@/directives/config';
 
 // SEO
 import { createHead } from '@vueuse/head';
@@ -72,17 +61,13 @@ app.use(VueDOMPurifyHTML, {
     ADD_TAGS: ['iframe']
   }
 });
-app.use(ColorPicker);
 app.use(CScrollbar);
-app.use(configDirectives);
 app.use(VueViewer, {
   defaultOptions: {
     // 自定义默认配置
   }
 });
-app.use(contextmenu);
 app.component('SvgIcon', SvgIcon);
-app.use(UndrawUi);
 
 const head = createHead();
 app.use(head);

@@ -1,6 +1,7 @@
 import { storeToRefs } from 'pinia';
 import appStore from '@/store';
 import { IModule } from '../../types/IHJNewSchema';
+import { isUploadedFileUrl, resolveFileUrl } from '@/utils/resolveFileUrl';
 
 // 返回最外层样式
 export const useGetPageStyle = () => {
@@ -10,9 +11,8 @@ export const useGetPageStyle = () => {
 
   const loadBackgroundImage = (backgroundPath: string, element: any) => {
     if (backgroundPath) {
-      const isOnlineUrl = backgroundPath.includes('https://');
-      if (isOnlineUrl) {
-        return `url(${backgroundPath})`;
+      if (isUploadedFileUrl(backgroundPath)) {
+        return `url(${resolveFileUrl(backgroundPath)})`;
       } else {
         const imageKey = `/src/assets/createTemplateImages/${backgroundPath}`;
         const image = images[imageKey] as { default: string }; // 类型断言
