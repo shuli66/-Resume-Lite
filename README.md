@@ -40,9 +40,9 @@
 
 ![模板列表](./docs/images/templates.png)
 
-### 简历设计器
+### 制作简历 / 在线编辑器
 
-![简历设计器](./docs/images/designer.png)
+![制作简历 / 在线编辑器](./docs/images/designer.png)
 
 ## 技术栈
 
